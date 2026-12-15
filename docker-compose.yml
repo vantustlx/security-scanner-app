@@ -1,0 +1,37 @@
+# MySQL 8 para la app, pensado para el despliegue en Ubuntu (la app Electron corre nativa
+# en el host y conecta a localhost:3306). En Windows se sigue usando MySQL como servicio.
+#
+# Uso:
+#   1. Cambia CAMBIA_ESTA_CONTRASEÑA_ROOT y la contraseña de acceso_app en db/usuario_app.sql
+#   2. docker compose up -d
+#      La primera vez se crean solos la BD, el esquema y el usuario acceso_app (los scripts
+#      de db/ se ejecutan en orden alfabético desde /docker-entrypoint-initdb.d).
+#   3. .env: DB_HOST=localhost, DB_USER=acceso_app, DB_PASSWORD=<la de acceso_app>
+services:
+  mysql:
+    image: mysql:8.0
+    container_name: mysql-acceso
+    # Vuelve solo tras reinicio o apagón de la PC
+    restart: unless-stopped
+    ports:
+      # Solo desde la propia PC: el puerto nunca queda expuesto a la red local
+      - "127.0.0.1:3306:3306"
+    environment:
+      MYSQL_ROOT_PASSWORD: CAMBIA_ESTA_CONTRASEÑA_ROOT
+      MYSQL_DATABASE: sistemaaccesofacultad
+    command:
+      - --character-set-server=utf8mb4
+      - --collation-server=utf8mb4_0900_ai_ci
+    volumes:
+      - mysql_datos:/var/lib/mysql
+      - ./db/schema.sql:/docker-entrypoint-initdb.d/01-schema.sql:ro
+      - ./db/usuario_app.sql:/docker-entrypoint-initdb.d/02-usuario.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "mysqladmin ping -uroot -p\"$$MYSQL_ROOT_PASSWORD\" --silent"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 30s
+
+volumes:
+  mysql_datos:

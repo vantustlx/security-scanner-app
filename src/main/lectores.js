@@ -1,7 +1,7 @@
-// lectores.js — escáneres QR conectados como puertos serie (COM)
+// lectores.js — escáneres QR conectados como puertos serie (COM en Windows, /dev/ttyUSB en Linux)
 //
 // Se leen desde el proceso principal, así registran accesos aunque la ventana del lector no
-// tenga el foco o esté minimizada. Cada puerto COM se asigna a un lector (1, 2 o 3) en .env
+// tenga el foco o esté minimizada. Cada puerto serie se asigna a un lector (1, 2 o 3) en .env
 // desde "Configurar lectores" en la ventana del lector.
 const { SerialPort } = require('serialport');
 const { ipcMain, BrowserWindow } = require('electron');
@@ -18,7 +18,7 @@ const INTERVALO_RECONEXION_MS = 10000;
 // Si el escáner no envía CR/LF al final, la lectura se da por terminada tras esta pausa
 const ESPERA_SIN_TERMINADOR_MS = 120;
 
-const puertos = new Map(); // ruta COM -> { puerto, abierto }
+const puertos = new Map(); // ruta del puerto (COMx o /dev/ttyUSBx) -> { puerto, abierto }
 let calibracion = null;    // { excluir: Set, resolver } mientras se identifica un escáner
 
 function mismoPuerto(a, b) {
@@ -108,25 +108,37 @@ function abrir(ruta) {
   });
 }
 
+// En Windows, pnpId distingue los adaptadores USB-serie; en Linux no existe ese campo y se
+// reconocen por la ruta del dispositivo que crea el controlador (ttyUSB o ttyACM)
+function esEscanerUSB(puerto) {
+  if (process.platform === 'win32') return Boolean(puerto.vendorId) && /^USB/i.test(puerto.pnpId || '');
+  return /^\/dev\/tty(USB|ACM)\d+$/.test(puerto.path || '');
+}
+
 // Abre los escáneres USB-serie conectados y reintenta los que se desconectaron
 async function revisarPuertos() {
   try {
     const lista = await SerialPort.list();
     lista
-      .filter((p) => p.vendorId && /^USB/i.test(p.pnpId || ''))
+      .filter(esEscanerUSB)
       .forEach((p) => abrir(p.path));
   } catch (error) {
     console.error('[LECTORES] No se pudo listar los puertos serie:', error.message);
   }
 }
 
+// COMx en Windows; /dev/ttyUSBx o /dev/ttyACMx en Linux. Las rutas de Linux distinguen
+// mayúsculas, así que solo se normalizan los puertos COM.
+const PUERTO_VALIDO = /^(COM\d+|\/dev\/tty(USB|ACM|S)\d+)$/i;
+
 function guardarAsignacion(asignacion) {
   const variables = {};
   for (const rol of ROLES) {
-    const ruta = asignacion[rol] || '';
-    if (ruta && !/^COM\d+$/i.test(ruta)) throw new Error(`Puerto inválido: ${ruta}`);
-    variables[VARIABLE_ENV[rol]] = ruta.toUpperCase();
-    config.lectores[rol] = ruta.toUpperCase() || null;
+    let ruta = asignacion[rol] || '';
+    if (ruta && !PUERTO_VALIDO.test(ruta)) throw new Error(`Puerto inválido: ${ruta}`);
+    ruta = /^COM\d+$/i.test(ruta) ? ruta.toUpperCase() : ruta;
+    variables[VARIABLE_ENV[rol]] = ruta;
+    config.lectores[rol] = ruta || null;
   }
   config.guardarEnEnv(variables);
   console.log('[LECTORES] Asignación guardada:', variables);

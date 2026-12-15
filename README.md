@@ -169,3 +169,19 @@ npm install
 5. **App:** `npm ci` y `npm start`. En la ventana del lector usa **Configurar lectores** para asignar los tres escáneres.
 6. **Windows:** usa una cuenta estándar (sin permisos de administrador) en la PC de la caseta y desactiva la suspensión automática.
 7. **Gmail:** usa una cuenta institucional con contraseña de aplicación. Gmail permite unos 500 correos al día.
+
+## Despliegue en Ubuntu (MySQL en Docker, Electron nativo)
+
+Electron moderno no corre en Windows 8/8.1 (requiere Windows 10+). En una PC con **Ubuntu 22.04/24.04 LTS de 64 bits** la app corre nativa y la BD vive en un contenedor Docker (`docker-compose.yml`), todo en la misma PC:
+
+1. **Node.js 20**: instalación desde NodeSource (`curl -fsSL https://deb.nodesource.com/setup_20.x | sudo -E bash - && sudo apt install -y nodejs`).
+2. **Docker**: `sudo apt install docker.io docker-compose-v2`, luego `sudo usermod -aG docker $USER` (cierra sesión), `sudo systemctl enable docker`.
+3. **Cliente MySQL** (lo usan `mysqldump` y las migraciones): `sudo apt install mysql-client`. Instala el cliente 8.0 real, **no** `default-mysql-client` (en 24.04 es el de MariaDB).
+4. **BD**: cambia `MYSQL_ROOT_PASSWORD` en `docker-compose.yml` y la contraseña de `acceso_app` en `db/usuario_app.sql`, luego `docker compose up -d`. La primera vez se crean solos la BD, el esquema y el usuario (los scripts de `db/` se ejecutan desde `/docker-entrypoint-initdb.d`). El puerto 3306 solo se publica en `127.0.0.1`: la BD nunca queda expuesta a la red.
+5. **App**: `npm ci`; copia `.env.example` a `.env` con `DB_HOST=localhost`, `DB_USER=acceso_app` y `RESPALDO_MYSQLDUMP=/usr/bin/mysqldump`; añade tu usuario a los puertos serie con `sudo usermod -aG dialout $USER` y cierra sesión.
+6. **Escáneres**: `npm start` y usa **Configurar lectores**. En Linux los escáneres aparecen como `/dev/ttyUSB0`, `/dev/ttyUSB1`, etc. Etiqueta cada escáner con su puerto USB físico: si los cambias de conector, repite la configuración.
+7. **Autoarranque**: `INICIAR_CON_WINDOWS` es solo para Windows. En Linux crea `~/.config/autostart/sistema-acceso.desktop` con `Exec=sh -c 'cd /ruta/al/security-scanner-app && npm start'`. MySQL ya se levanta solo tras reiniciar la PC (`restart: unless-stopped`).
+
+Migraciones en Docker: `mysql -h 127.0.0.1 -u root -p < db/migraciones/...` (o `docker compose exec -T mysql mysql -p < ...`). Restaurar un respaldo: `mysql -h 127.0.0.1 -u root -p sistemaaccesofacultad < respaldo_AAAA-MM-DD_HHMM.sql`.
+
+Notas Linux: los cierres, respaldos y bitácora van a `Documentos/Sistema de Acceso FCBIyT` (o `CIERRE_CARPETA`, `RESPALDO_CARPETA`, `BITACORA_CARPETA`); el respaldo diario usa el `mysqldump` del host contra el contenedor, por eso basta `mysql-client`. Desactiva la suspensión automática también aquí.

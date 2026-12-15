@@ -12,6 +12,7 @@ const { crearNotificacion } = require('./notificaciones');
 
 const HORA_MS = 60 * 60 * 1000;
 const RUTAS_MYSQLDUMP = [
+  '/usr/bin/mysqldump',
   'C:\\Program Files\\MySQL\\MySQL Server 8.4\\bin\\mysqldump.exe',
   'C:\\Program Files\\MySQL\\MySQL Server 8.0\\bin\\mysqldump.exe'
 ];
