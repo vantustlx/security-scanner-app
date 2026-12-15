@@ -24,8 +24,7 @@ async function buscarUsuariosParaGestionMasiva(filtros = {}) {
             u.numero_telefono,
             u.estatus
         FROM usuario u
-        WHERE u.estatus = 'Activo'
-          AND ${filtro.sql}
+        WHERE ${filtro.sql}
     `;
 
     const params = [...filtro.params];

@@ -1,0 +1,6 @@
+allowBuilds:
+  '@serialport/bindings-cpp': false
+
+onlyBuiltDependencies:
+  - "@serialport/bindings-cpp"
+  - electron
