@@ -2,6 +2,8 @@
 
 Pasos para montar el sistema en una PC con **Ubuntu 22.04/24.04 LTS de 64 bits** con fines de prueba. La app Electron corre nativa y la base de datos vive en un contenedor Docker, todo en la misma PC. Para producción, consulta la sección "Puesta en producción" del `README.md`.
 
+> **Alternativa automatizada:** `./instalar.sh` (raíz del repo) hace por ti los pasos 1, 3, 4 y 6-8: instala Docker, Node y el cliente mysql, crea el servicio del buzón local (systemd), levanta la BD y verifica la conexión. Solo exige que antes cambies las contraseñas (§3) y tengas tu `.env` completo (§5); es seguro re-ejecutarlo.
+
 ## 1. Requisitos previos
 
 - Ubuntu 22.04 o 24.04 LTS, 64 bits.
