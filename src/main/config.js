@@ -1,14 +1,32 @@
-// config.js — lee la configuración sensible desde el archivo .env de la raíz del proyecto
+// config.js — lee la configuración sensible desde el archivo .env
 const fs = require('fs');
 const path = require('path');
+const { app } = require('electron');
 
-const ENV_PATH = path.join(__dirname, '..', '..', '.env');
+// Empaquetada, el código vive en app.asar (solo lectura) y el .env no puede quedar ahí:
+// se lee y se escribe en ~/.config/<app>/.env (con productName definido, toma ese nombre).
+// En desarrollo sigue siendo el .env de la raíz del proyecto.
+const ENV_PATH = app.isPackaged
+  ? path.join(app.getPath('userData'), '.env')
+  : path.join(__dirname, '..', '..', '.env');
 
 try {
   process.loadEnvFile(ENV_PATH);
 } catch (error) {
   if (error.code !== 'ENOENT') throw error;
-  console.warn('[CONFIG] No se encontró el archivo .env; copia .env.example y complétalo');
+  if (app.isPackaged) {
+    // Primer arranque en campo: se deja una plantilla lista para completar y reiniciar
+    try {
+      const ejemplo = path.join(__dirname, '..', '..', '.env.example');
+      fs.mkdirSync(path.dirname(ENV_PATH), { recursive: true });
+      fs.writeFileSync(ENV_PATH, fs.readFileSync(ejemplo));
+      console.warn(`[CONFIG] No había .env; se creó una plantilla en ${ENV_PATH}. Complétala y reinicia la app`);
+    } catch (errorCopia) {
+      console.warn(`[CONFIG] No se encontró el archivo .env ni se pudo crear la plantilla (${errorCopia.message}); copia .env.example y complétalo`);
+    }
+  } else {
+    console.warn('[CONFIG] No se encontró el archivo .env; copia .env.example y complétalo');
+  }
 }
 
 const config = {
